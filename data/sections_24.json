@@ -1,0 +1,59 @@
+{
+  "meta": {
+    "botUsername": "@mbba22bmbot",
+    "botUrl": "https://t.me/mbba22bmbot",
+    "announcementText": "",
+    "updatedAt": "2026-12-03T22:12:33Z"
+  },
+  "sections": [
+    {
+      "id": 1,
+      "title": "القسم الرئيسي",
+      "title_en": "Main Section",
+      "title_tr": "Ana Bölüm",
+      "numberOrSub": "الأرشيف",
+      "numberOrSub_en": "Archive",
+      "numberOrSub_tr": "Arşiv",
+      "category": "أرشيف",
+      "category_en": "Archive",
+      "category_tr": "Arşiv",
+      "icon": "folder",
+      "badge": "pinned",
+      "badgeText": "📌 مثبت",
+      "badgeText_en": "📌 Pinned",
+      "badgeText_tr": "📌 Sabit",
+      "wide": true,
+      "url": "https://t.me/mbba22bmbot"
+    },
+    {
+      "id": 2,
+      "title": "القناة الرسمية",
+      "title_en": "Official Channel",
+      "title_tr": "Resmi Kanal",
+      "numberOrSub": "",
+      "numberOrSub_en": "",
+      "numberOrSub_tr": "",
+      "category": "قنوات",
+      "category_en": "Channels",
+      "category_tr": "Kanallar",
+      "icon": "channel",
+      "wide": true,
+      "url": "https://t.me/mbba22bmbot"
+    },
+    {
+      "id": 3,
+      "title": "التواصل والدعم",
+      "title_en": "Contact & Support",
+      "title_tr": "İletişim ve Destek",
+      "numberOrSub": "",
+      "numberOrSub_en": "",
+      "numberOrSub_tr": "",
+      "category": "تواصل",
+      "category_en": "Contact",
+      "category_tr": "İletişim",
+      "icon": "contact",
+      "wide": true,
+      "url": "https://t.me/mbba22bmbot"
+    }
+  ]
+}
