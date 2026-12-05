@@ -1134,7 +1134,13 @@
       // إعدادات GitHub لتحميل الأقسام الديناميكية فورياً بدون كاش ودعم تعدد بوتات الثقات (?bot=ID)
       githubRepo: "afyara1996/archive-app",
       githubBranch: "main",
-      customAnnouncementText: ""
+      customAnnouncementText: "",
+      welcomeConfig: {
+        enabled: true,
+        title: "",
+        desc: "",
+        channelUrl: "https://t.me/admirow"
+      }
     };
 
     /**
@@ -1690,6 +1696,19 @@
           const announcementTextEl = document.getElementById("announcement-text");
           if (announcementTextEl) announcementTextEl.textContent = CONFIG.customAnnouncementText;
         }
+        if (meta.welcome && typeof meta.welcome === "object") {
+          const w = meta.welcome;
+          CONFIG.welcomeConfig = {
+            enabled: w.enabled !== false,
+            title: typeof w.title === "string" ? w.title.trim() : "",
+            desc: typeof w.desc === "string" ? w.desc.trim() : "",
+            channelUrl: typeof w.channelUrl === "string" ? w.channelUrl.trim() : ""
+          };
+        } else if (this.getRequestedBotId()) {
+          // للبوتات المستقلة الجديدة التي لم تضبط قناة ترحيب بعد: إخفاء زر القناة الافتراضية
+          CONFIG.welcomeConfig.channelUrl = "";
+        }
+        applyWelcomeConfigToDom();
         if (meta.donation && typeof meta.donation === "object") {
           const don = meta.donation;
           const sectionEl = document.getElementById("donation-section");
@@ -1835,6 +1854,7 @@
 
     let allSections = [];
     let currentSubItems = null;
+    let currentSubParent = null;
     let activeCategory = "الكل";
     let searchQuery = "";
 
@@ -1934,23 +1954,31 @@
       });
 
       if (filtered.length === 0) {
-        const emptyText = isFavTab 
-          ? t("emptyFav")
-          : t("emptySearch");
-        sectionsColumn.innerHTML = `<div class="empty-msg">${emptyText}</div>`;
+        const backBar = currentSubItems ? buildSubBackBarHtml() : "";
+        const emptyText = currentSubItems
+          ? (currentLang === "en" ? "This folder is empty yet 📁" : currentLang === "tr" ? "Bu klasör henüz boş 📁" : "هذا المجلد فارغ حالياً 📁")
+          : (isFavTab ? t("emptyFav") : t("emptySearch"));
+        sectionsColumn.innerHTML = `${backBar}<div class="empty-msg">${emptyText}</div>`;
+        bindSubBackBar();
         return;
       }
 
-      sectionsColumn.innerHTML = filtered
+      const subBackBar = currentSubItems ? buildSubBackBarHtml() : "";
+      sectionsColumn.innerHTML = subBackBar + filtered
         .map(
           (item, idx) => {
             const isFav = favs.includes(Number(item.id));
             const titleText = getLocalized(item, "title");
             const subText = getLocalized(item, "numberOrSub");
             const bText = getLocalized(item, "badgeText");
-            const badgeHtml = item.badge && bText 
-              ? `<span class="section-badge badge-${item.badge}">${bText}</span>` 
+            const isFolder = Array.isArray(item.children);
+            const folderCount = isFolder ? item.children.length : 0;
+            const autoFolderBadge = isFolder && !bText
+              ? `<span class="section-badge badge-pinned">📁 ${folderCount}</span>`
               : "";
+            const badgeHtml = item.badge && bText
+              ? `<span class="section-badge badge-${item.badge}">${bText}</span>`
+              : autoFolderBadge;
             const arrowChar = (I18N[currentLang] || I18N.ar).dir === "rtl" ? "‹" : "›";
             return `
             <div class="section-tile ${item.wide ? "wide-card-tile" : ""}" role="button" tabindex="0" data-index="${idx}">
@@ -1975,6 +2003,8 @@
         )
         .join("");
 
+      bindSubBackBar();
+
       sectionsColumn.querySelectorAll(".section-tile").forEach(tile => {
         tile.addEventListener("click", () => {
           const item = filtered[Number(tile.dataset.index)];
@@ -1983,8 +2013,9 @@
           if (item.content) {
             triggerHaptic();
             openReaderView(item);
-          } else if (Array.isArray(item.children) && item.children.length > 0) {
+          } else if (Array.isArray(item.children)) {
             triggerHaptic();
+            currentSubParent = item;
             currentSubItems = item.children;
             try { if (tg && tg.BackButton) tg.BackButton.show(); } catch (e) {}
             renderFilterChips();
@@ -1995,6 +2026,24 @@
           }
         });
       });
+    }
+
+    function buildSubBackBarHtml() {
+      const folderTitle = currentSubParent ? getLocalized(currentSubParent, "title") : "";
+      const backLabel = currentLang === "en" ? "← Back to sections" : currentLang === "tr" ? "← Bölümlere dön" : "→ العودة للأقسام";
+      return `
+        <button type="button" id="sub-folder-back-btn" class="wide-card-tile" style="grid-column: 1 / -1; width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 11px 16px; border-radius: 14px; border: 1px solid rgba(129,140,248,0.45); background: rgba(30,41,59,0.92); color: #f8fafc; font-family: inherit; font-weight: 800; font-size: 0.9rem; cursor: pointer;">
+          <span>${backLabel}</span>
+          <span style="color: #fde047;">📁 ${folderTitle}</span>
+        </button>
+      `;
+    }
+
+    function bindSubBackBar() {
+      const btn = document.getElementById("sub-folder-back-btn");
+      if (btn) {
+        btn.addEventListener("click", () => handleBackButton());
+      }
     }
 
     let currentReaderItem = null;
@@ -2072,6 +2121,7 @@
       if (currentSubItems) {
         triggerHaptic();
         currentSubItems = null;
+        currentSubParent = null;
         try { if (tg && tg.BackButton) tg.BackButton.hide(); } catch (e) {}
         renderFilterChips();
         renderSections();
@@ -2080,7 +2130,32 @@
 
     // غيّر رقم الإصدار (مثلاً v2) إذا عدّلت رسالة الترحيب لتظهر للجميع فوراً
     const WELCOME_VERSION = "v1";
-    const WELCOME_STORAGE_KEY = "archive_welcome_seen_date";
+    function getWelcomeStorageKey() {
+      const bid = DataService.getRequestedBotId();
+      return bid ? `archive_welcome_seen_date_${bid}` : "archive_welcome_seen_date";
+    }
+
+    function applyWelcomeConfigToDom() {
+      const w = CONFIG.welcomeConfig || {};
+      const langPack = I18N[currentLang] || I18N.ar;
+      const openBtn = document.getElementById("open-welcome-btn");
+      if (openBtn) {
+        openBtn.style.display = w.enabled === false ? "none" : "";
+      }
+      const titleEl = document.getElementById("welcome-modal-title");
+      if (titleEl) {
+        titleEl.textContent = w.title || langPack.welcomeTitle;
+      }
+      const descEl = document.querySelector(".welcome-modal-desc");
+      if (descEl) {
+        descEl.textContent = w.desc || langPack.welcomeDesc;
+      }
+      const secBtn = document.querySelector(".welcome-btn-secondary");
+      if (secBtn) {
+        secBtn.textContent = langPack.welcomeChannel;
+        secBtn.style.display = w.channelUrl ? "" : "none";
+      }
+    }
 
     function getTodayWelcomeStamp() {
       try {
@@ -2091,7 +2166,9 @@
     }
 
     function openWelcomeModal() {
+      if (CONFIG.welcomeConfig && CONFIG.welcomeConfig.enabled === false) return;
       triggerHaptic();
+      applyWelcomeConfigToDom();
       const modal = document.getElementById("welcome-modal");
       if (modal) modal.classList.add("is-open");
     }
@@ -2101,13 +2178,16 @@
       const modal = document.getElementById("welcome-modal");
       if (modal) modal.classList.remove("is-open");
       try {
-        localStorage.setItem(WELCOME_STORAGE_KEY, getTodayWelcomeStamp());
+        localStorage.setItem(getWelcomeStorageKey(), getTodayWelcomeStamp());
       } catch (e) {}
     }
 
     function openWelcomeChannel() {
       closeWelcomeModal();
-      openSectionTarget("https://t.me/admirow");
+      const targetUrl = (CONFIG.welcomeConfig && CONFIG.welcomeConfig.channelUrl) || "";
+      if (targetUrl) {
+        openSectionTarget(targetUrl);
+      }
     }
 
     // =========================================================================
@@ -2397,14 +2477,9 @@
       if (splashTitle) splashTitle.textContent = config.splashTitle;
 
       // تحديث نافذة الترحيب
-      const welcomeTitle = document.getElementById("welcome-modal-title");
-      if (welcomeTitle) welcomeTitle.textContent = config.welcomeTitle;
-      const welcomeDesc = document.querySelector(".welcome-modal-desc");
-      if (welcomeDesc) welcomeDesc.textContent = config.welcomeDesc;
       const welcomeBtnPrimary = document.querySelector(".welcome-btn-primary");
       if (welcomeBtnPrimary) welcomeBtnPrimary.textContent = config.welcomeBrowse;
-      const welcomeBtnSecondary = document.querySelector(".welcome-btn-secondary");
-      if (welcomeBtnSecondary) welcomeBtnSecondary.textContent = config.welcomeChannel;
+      applyWelcomeConfigToDom();
 
       // شريط الإعلانات
       const announcementBadge = document.querySelector(".announcement-badge");
@@ -2622,9 +2697,12 @@
         if (splash) {
           splash.classList.add("fade-out");
         }
-        // إظهار نافذة الترحيب تلقائياً مرة واحدة يومياً (أو فور تغيير WELCOME_VERSION)
+        // إظهار نافذة الترحيب تلقائياً مرة واحدة يومياً (إذا كانت مفعّلة في إعدادات المدونة)
         try {
-          if (localStorage.getItem(WELCOME_STORAGE_KEY) !== getTodayWelcomeStamp()) {
+          if (
+            (!CONFIG.welcomeConfig || CONFIG.welcomeConfig.enabled !== false) &&
+            localStorage.getItem(getWelcomeStorageKey()) !== getTodayWelcomeStamp()
+          ) {
             const welcomeModal = document.getElementById("welcome-modal");
             if (welcomeModal) {
               setTimeout(() => welcomeModal.classList.add("is-open"), 180);
